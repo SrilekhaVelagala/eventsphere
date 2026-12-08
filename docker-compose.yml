@@ -1,0 +1,57 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: eventsphere-backend
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      EVENTSPHERE_DB: ${EVENTSPHERE_DB:-/data/eventsphere.db}
+      REPORTS_DIR: ${REPORTS_DIR:-/data/generated_reports}
+      OUTBOX_DIR: ${OUTBOX_DIR:-/data/outbox}
+      BACKUPS_DIR: ${BACKUPS_DIR:-/data/backups}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      ALLOW_LOCALHOST_CORS: ${ALLOW_LOCALHOST_CORS:-true}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      SEED_ON_EMPTY: ${SEED_ON_EMPTY:-true}
+      DEMO_HISTORY_ON_EMPTY: ${DEMO_HISTORY_ON_EMPTY:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DISABLE_SCHEDULER: ${DISABLE_SCHEDULER:-0}
+      REMINDER_INTERVAL_SECONDS: ${REMINDER_INTERVAL_SECONDS:-60}
+      NOTIFY_EMAIL_MODE: ${NOTIFY_EMAIL_MODE:-simulated}
+    volumes:
+      - eventsphere_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+    container_name: eventsphere-frontend
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      PORT: ${PORT:-80}
+    ports:
+      - "8080:${PORT:-80}"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "sh", "-c", "wget -qO- http://127.0.0.1:${PORT:-80}/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  eventsphere_data:
