@@ -1,31 +1,61 @@
 # EventSphere – Intelligent Event & Resource Management Platform
 
-EventSphere is an end-to-end event planning, scheduling, ticketing, attendance, and vendor coordination system.
+EventSphere is an end-to-end event planning, scheduling, ticketing, attendance, vendor coordination, financial control, analytics, optimization, and operational forecasting platform.
+
+---
+
+## Key Capabilities
+
+- **Event, Venue, Resource & Scheduling Management**: Conflict-aware venue and resource allocation, role-scoped event workflows, and operational calendars.
+- **Ticketing, Registration & Attendance**: Self-registration, QR-coded digital tickets (PNG download & print), check-in terminal, and CSV exports.
+- **Vendor & Sponsorship Coordination**: Vendor onboarding/approval workflows, service status tracking, and tiered sponsorships (`Title`, `Gold`, `Silver`, `Bronze`, `In-kind`) with `Received` vs. `Pledged` tracking.
+- **Budget Tracking & Financial Controls**: Integer paise arithmetic (`*_paise`) with zero floating-point drift, category-level expenses (`Venue`, `Catering`, `Staffing`, `Marketing`, `Logistics`, `Equipment`), approval workflows, and arithmetic ledger reconciliation (`GET /api/finance/reconcile`).
+- **Workflow Automation & Notifications**: In-app alert inbox and simulated/SMTP email delivery, scheduled `T-24h` / `T-1h` attendee and staff reminders, idempotent deduplication (`dedupe_key`), and exponential retry queues.
+- **Analytics & Reporting**: Interactive dashboards (Recharts) and filterable `event_performance`, `attendee_registrations`, `budget`, and `vendor_performance` exports in JSON, UTF-8 BOM CSV, PDF, and ZIP archives.
+- **Resource Optimization & Operational Forecasting**: Utilization alerts, deterministic venue/resource recommendation scoring, OLS linear regression attendance forecasts with confidence bounds (`±1 RMSE`), rolling 3-month backtest MAPE, and resource demand shortfall predictions.
+- **Security & Diagnostics**: Role-based access control (RBAC), token revocation, login rate limiting, security headers, CORS controls, 1 MB payload limits, and an Admin **System** diagnostics view.
 
 ---
 
 ## Getting Started
 
-### 1. Prerequisites
+### Option A: Quick Start with Docker Compose
+
+Build and start both the Nginx frontend (`http://localhost:8080`) and FastAPI backend (single worker, non-root `appuser`, persistent `/data` volume, automatic first-run seeding when empty):
+
+```bash
+docker compose up --build
+```
+
+- Open **`http://localhost:8080`** in your browser (`docker compose ps` verifies `healthy` status on both services).
+- Nginx serves the built React SPA and reverse-proxies `/api/*` requests to `http://backend:8000` on the same origin.
+- Stop services with `docker compose down` (or `docker compose down -v` to also reset the `/data` volume).
+
+### Option B: Local Development Setup
+
+#### 1. Prerequisites
 - **Python 3.10+**
 - **Node.js 18+ & npm**
 
-### 2. Backend Setup & Startup
+#### 2. Backend Setup & Startup
 ```bash
 # Navigate to backend directory
 cd backend
 
-# Install dependencies (if not already installed)
-pip install fastapi uvicorn sqlalchemy pydantic
+# Install dependencies
+pip install -r requirements.txt
 
-# Reset and seed database with initial test data
+# Reset and seed database with initial data
 python seed.py
+
+# Optional: seed multi-year historical data for Analytics & Forecasting charts
+python seed_history.py
 
 # Start the FastAPI server (runs on http://127.0.0.1:8000)
 uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### 3. Frontend Setup & Startup
+#### 3. Frontend Setup & Startup
 ```bash
 # Navigate to frontend directory
 cd frontend
@@ -44,10 +74,10 @@ npm run build
 
 ## User Roles & Role Descriptions
 
-- **Admin**: Has full, unrestricted system access to every module, user management, and all deletion/approval operations.
-- **Organizer**: Manages day-to-day event operations, schedules, resources, attendee registrations, check-ins, and vendor coordination, but cannot delete venues, resources, attendees, or vendors, and cannot approve or change vendor status.
-- **Vendor**: Can view only their assigned events (without budget or attendee details), update their own service status, inspect their company profile and contract, and receive notifications.
-- **Attendee**: Can browse open events (without budget details), register only themselves using their account email, and view, download, and print their own digital tickets.
+- **Admin**: Full, unrestricted system access to every module, user management, **System** diagnostics, and all deletion/approval operations.
+- **Organizer**: Manages day-to-day event operations, schedules, resources, attendee registrations, check-ins, vendor coordination, budgets, analytics, reports, optimization, and forecasting; cannot delete venues, resources, attendees, or vendors, and cannot approve or change vendor status.
+- **Vendor**: Views assigned events (without budget or attendee details), updates own service status, submits expense reimbursement requests, inspects company profile/contract, and receives notifications.
+- **Attendee**: Browses open events (without budget details), registers self using account email, and views, downloads, and prints own digital QR tickets.
 
 ### Default Login Credentials & Seeded Accounts
 
@@ -56,8 +86,8 @@ The four demo accounts retain their static passwords and do not require a passwo
 
 | Role | Username | Password | Notes |
 | :--- | :--- | :--- | :--- |
-| **Admin** | `admin` | `admin123` | Full access across the entire platform. |
-| **Organizer** | `organizer` | `org123` | Operational access across events, check-ins, and vendors. |
+| **Admin** | `admin` | `admin123` | Full access across the entire platform + User Management & **System** diagnostics. |
+| **Organizer** | `organizer` | `org123` | Operational access across events, scheduling, resources, check-ins, vendors, budget, analytics, reports, optimization, and forecasting. |
 | **Vendor** | `vendor` | `vendor123` | Linked to Vendor #1 (TechNova Solutions). |
 | **Attendee** | `attendee` | `att123` | Linked to `attendee@email.com`. |
 
@@ -122,82 +152,17 @@ All seeded vendors and attendees receive pre-created logins. The username is the
 
 ---
 
-## 5-Minute Milestone 2 & RBAC Demo Flow
+## Core Architecture & API Reference
 
-Follow this rapid walkthrough to experience all newly integrated features:
+### REST API Standards
+- Standardized REST operations across core resources (`GET`, `POST`, `PUT`, `DELETE`).
+- Query pagination (`page`, `page_size`), text search (`search`), and `X-Total-Count` headers.
+- Response time instrumentation with `X-Process-Time-ms` and GZip response compression.
+- Standardized JSON error bodies with descriptive `detail` messages.
 
-### Step 1: Attendee Registration & Portal
-1. Sign in as `attendee` / `att123`.
-2. Notice the attendee-tailored menu: Overview, Events, Venues, My Registrations, My Tickets.
-3. On **Overview**, see "My upcoming events" with ticket download buttons and "Events open for registration".
-4. Navigate to **Events** and click **Register** for an open event.
-5. In **My Registrations**, note the email input is automatically locked to `attendee@email.com`. Submit registration to receive an `EVT` ticket ID.
+### Financial, Sponsorship, Notification & Automation Endpoints
 
-### Step 2: Digital Ticket & QR Code
-1. Navigate to **My Tickets** (or click **View Ticket**).
-2. Inspect the digital pass featuring:
-   - Dynamic QR code generated with `qrcode.react`.
-   - Green "Confirmed" status badge.
-3. Click **Download Ticket (PNG)** to save the ticket as a PNG image, or click **Print Ticket** for print mode.
-
-### Step 3: Vendor Portal & Service Status
-1. Sign in as `vendor` / `vendor123`.
-2. Notice the vendor navigation: Overview, My Events, My Profile.
-3. On **Overview**, inspect the Active Contract badge, assigned events, and latest notifications.
-4. On **My Events**, see assigned events (without budget or attendee details) and change service status from `Assigned` to `Confirmed` or `Completed`.
-5. On **My Profile**, view company details and contract terms (read-only).
-
-### Step 4: Organizer Operations
-1. Sign in as `organizer` / `org123`.
-2. Overview features the **Quick Actions row**: `Create Event`, `Register Attendee`, `Start Check-in`.
-3. Under Quick Actions, locate the upcoming events list and click **Start Check-in** on an event to jump directly to the Attendance terminal filtered to that event.
-4. Check in attendees with their Ticket ID and download the attendance CSV report.
-5. Notice that Delete buttons on Venues, Resources, Attendees, and Vendors are hidden and protected.
-
-### Step 5: Admin Management
-1. Sign in as `admin` / `admin123`.
-2. Full access including the **Users** management module to create, edit, deactivate, or reset user accounts.
-3. Full deletion and vendor approval capabilities.
-
----
-
-## Milestone 3 – Budget Tracking, REST APIs & Workflow Automation
-
-Milestone 3 extends EventSphere with enterprise financial controls, comprehensive REST API coverage, workflow automation, and unified organizer dashboards.
-
-### Milestone 3 Architecture & Modules
-
-1. **REST API Development & Contract Quality (Days 1 & 2):**
-   - Standardized REST operations across Events and Attendees (`GET`, `POST`, `PUT`, `DELETE`).
-   - Query pagination (`page`, `page_size`), text search (`search`), and `X-Total-Count` headers.
-   - Response time instrumentation with `X-Process-Time-ms` and GZip response compression.
-   - Standardized JSON error bodies with descriptive `detail` messages.
-
-2. **Budget Tracking & Expense Management (Day 3):**
-   - Precise integer arithmetic stored as `BigInteger` paise columns (`*_paise`). Zero floating-point rounding drift.
-   - Six expense categories: `Venue`, `Catering`, `Staffing`, `Marketing`, `Logistics`, `Equipment`.
-   - Budget constraints: Budgets cannot be set below approved expenses; expenses cannot exceed available budget without Admin override (`allow_over_budget=true`).
-
-3. **Sponsorship Management & Approval Workflow (Day 4):**
-   - Tiered sponsorships: `Title`, `Gold`, `Silver`, `Bronze`, `In-kind`.
-   - Real-time revenue tracking partitioned by `Received` vs. `Pledged`.
-   - Role-gated approval workflow: Vendors submit expense requests (status: `Pending`); Organizers and Admins approve or reject with mandatory decision notes.
-
-4. **Workflow Automation, Notifications & Reminders (Day 5):**
-   - Multi-channel notification delivery: Live in-app alert inbox and email delivery.
-   - Automated event reminders dispatched in two defined windows: 24 hours (`event_reminder_24h`) and 1 hour (`event_reminder_1h`) prior to event start.
-   - Staff reminders (`event_reminder_staff`) for Organizers/Admins with registration counts and pending approval totals.
-   - Background scheduler with idempotency deduplication keys (`dedupe_key`), delivery tracking, and exponential retry queues for failed transmissions.
-
-5. **Integrated Organizer Dashboard & Financial Reconciliation (Day 6):**
-   - Unified executive summary cards: Total Events, Registered Attendees, Total Budget, Approved Expenses, Remaining Budget, Utilization %, Sponsorship Revenue, and Pending/Approved Expense counts.
-   - Real-time arithmetic reconciliation endpoint (`GET /api/finance/reconcile`) verifying ledger totals against line items with 100% mathematical consistency.
-
----
-
-### Milestone 3 Endpoint Reference Matrix
-
-All endpoints require HTTP Bearer authentication token. Unauthorized requests return `401 Unauthorized`; insufficient roles return `403 Forbidden` (`You do not have permission to do this.`).
+All endpoints require an HTTP Bearer authentication token. Unauthorized requests return `401 Unauthorized`; insufficient roles return `403 Forbidden` (`You do not have permission to do this.`). For the complete API schema including Analytics, Reports, Optimization, and Forecasting, see [docs/API_REFERENCE.md](docs/API_REFERENCE.md) and [docs/openapi.json](docs/openapi.json).
 
 | Method | Endpoint Path | Allowed Roles | Description |
 | :--- | :--- | :--- | :--- |
@@ -234,9 +199,9 @@ All endpoints require HTTP Bearer authentication token. Unauthorized requests re
 
 ---
 
-### Environment Variables
+## Environment Variables
 
-EventSphere supports the following configuration environment variables:
+EventSphere supports the following configuration environment variables (see `.env.example` for a full template):
 
 | Variable | Default Value | Description |
 | :--- | :--- | :--- |
@@ -248,15 +213,15 @@ EventSphere supports the following configuration environment variables:
 | `SMTP_FROM` | `no-reply@eventsphere.com` | Envelope sender email address. |
 | `REMINDER_INTERVAL_SECONDS` | `60` | Execution frequency in seconds for the background reminder scheduler thread. |
 | `DISABLE_SCHEDULER` | `""` | Set to `1` to disable the background scheduler thread during automated test runs. |
-| `APP_DAY_OFFSET` | `0` (unset) | Integer number of days added to system clock across `clock.now()` and `clock.today()`. Enables seamless date-independent testing and simulated time travel. |
+| `APP_DAY_OFFSET` | `0` (unset) | Integer number of days added to system clock across `clock.now()` and `clock.today()`. Enables date-independent testing. |
 
 ---
 
-### Background Automation & Scheduler
+## Background Automation & Scheduler
 
-The background automation engine operates as a resilient daemon thread launched at FastAPI startup:
+The background automation engine operates as a daemon thread launched at FastAPI startup:
 - **Periodic Loop:** Evaluates event reminder windows every `REMINDER_INTERVAL_SECONDS` (default: 60s).
-- **Reminders Engine (`services/reminders.py`):**
+- **Reminders Engine (`backend/services/reminders.py`):**
   - Identifies upcoming non-cancelled events.
   - Generates attendee reminders at `T-24h` and `T-1h` windows.
   - Generates staff reminders at `T-24h` with registration numbers and pending expense counts.
@@ -267,15 +232,23 @@ The background automation engine operates as a resilient daemon thread launched 
 
 ---
 
+## Testing & API Verification
+
+### Backend Test Suites
+```bash
+# Run all test suites using the master runner (seeds DB and executes all suites)
+python backend/run_all_tests.py
+
+# Test date independence with simulated future (+120 days) and past (-20 days) clocks
+python backend/run_all_tests.py 120
+python backend/run_all_tests.py -20
+```
+
 ### Postman API Testing & Newman Execution
+EventSphere includes a Postman Collection (v2.1) and Environment covering the REST API:
+- **Collection:** [`postman/EventSphere.postman_collection.json`](postman/EventSphere.postman_collection.json)
+- **Environment:** [`postman/EventSphere.postman_environment.json`](postman/EventSphere.postman_environment.json)
 
-EventSphere includes an automated Postman Collection (v2.1) and Environment covering all REST modules:
-
-- **Collection:** [`postman/EventSphere.postman_collection.json`](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/postman/EventSphere.postman_collection.json)
-- **Environment:** [`postman/EventSphere.postman_environment.json`](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/postman/EventSphere.postman_environment.json)
-- **Execution Report:** [`postman/newman_report.txt`](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/postman/newman_report.txt) (33 requests, 67 assertions, 0 failures)
-
-#### Running with Newman:
 ```bash
 # Ensure server is running on http://127.0.0.1:8000
 npx newman run postman/EventSphere.postman_collection.json \
@@ -285,198 +258,10 @@ npx newman run postman/EventSphere.postman_collection.json \
 
 ---
 
-### Running the Complete Test Suites & Evaluations
+## Documentation
 
-EventSphere includes 9 comprehensive test suites with **220/220 passing tests**:
-
-```bash
-# Run all 9 test suites using the master runner (seeds DB and executes all suites)
-python backend/run_all_tests.py
-
-# Test date independence with future simulated clock (+120 days)
-python backend/run_all_tests.py 120
-
-# Test date independence with past simulated clock (-20 days)
-python backend/run_all_tests.py -20
-```
-
-#### Individual Test Suites:
-1. `python backend/test_brief.py` (21/21 PASS) – Milestone 1 core features
-2. `python backend/test_milestone2.py` (35/35 PASS) – Milestone 2 ticketing, check-in, vendors
-3. `python backend/test_users.py` (23/23 PASS) – Authentication & user management
-4. `python backend/test_permissions.py` (53/53 PASS) – Full RBAC permission matrix
-5. `python backend/test_backend.py` (18/18 PASS) – Backend operations & scheduling
-6. `python backend/test_finance.py` (21/21 PASS) – Deck financial examples & 300-op consistency run
-7. `python backend/test_notifications.py` (11/11 PASS) – Automated reminders, retry queue & 500-attendee scale test
-8. `python backend/test_api_contract.py` (28/28 PASS) – REST contract quality, pagination & headers
-9. `python backend/test_integration_m3.py` (10/10 PASS) – End-to-end integration workflow
-
-#### Full Evaluation Pipeline (Newman + 60s Load Test):
-```bash
-python tools/run_eval_pipeline.py
-```
-
-#### Headless Browser Pass (Puppeteer Across All 4 Roles):
-```bash
-python tools/run_full_browser_eval.py
-```
-
----
-
-### 7-Minute Milestone 3 Demonstration Flow
-
-Follow this comprehensive script to demonstrate all Milestone 3 features:
-
-#### 1. Overview Finance Cards & Health Check (1 Minute)
-- Sign in as `organizer` / `org123`.
-- On the **Overview** dashboard, locate the financial KPI cards:
-  - Total Event Budget (₹5,00,000 for TechFest 2026).
-  - Actual Expenses (Approved: ₹2,95,000).
-  - Remaining Budget (₹2,05,000).
-  - Budget Utilization bar (59.0%, displayed in healthy amber/green).
-  - Sponsorship Revenue (₹3,50,000 total, ₹2,00,000 received).
-  - Pending Approvals count (2 pending).
-- Verify the green **"Financial data consistent"** badge loaded live from `/api/finance/reconcile`.
-
-#### 2. Vendor Expense Submission (1 Minute)
-- Sign in as `vendor` / `vendor123` (TechNova Solutions).
-- Navigate to the **Expense Requests** tab.
-- Click **Submit Expense Request**:
-  - Event: TechFest 2026.
-  - Category: `Equipment`.
-  - Amount: `₹20,000`.
-  - Description: `Specialized high-gain directional antennas`.
-  - Date: Select event date.
-- Submit the request. Notice the status badge displays **Pending** and the request appears immediately in the vendor's expense ledger.
-
-#### 3. Expense Approval Workflow & Budget Re-check (1 Minute)
-- Switch back to `organizer` / `org123`.
-- Navigate to **Budget & Expenses** tab and select TechFest 2026.
-- In the **Pending Approvals** panel, inspect TechNova's ₹20,000 equipment request.
-- Click **Approve**.
-- Observe the immediate budget recalculation:
-  - Approved Expenses increases from ₹2,95,000 to ₹3,15,000.
-  - Remaining Budget decreases from ₹2,05,000 to ₹1,85,000.
-  - Budget utilization progress bar dynamically advances to 63.0%.
-
-#### 4. Real-time Notification Verification (1 Minute)
-- Click the **Notification Bell** in the top navigation header.
-- Observe the unread badge counter incremented.
-- Open the dropdown: see the `expense_approved` notification confirming the approval.
-- Navigate to the **Notifications** view to inspect the full chronological delivery history.
-
-#### 5. Sponsorship Registration & Revenue Tracking (1 Minute)
-- In the Organizer portal, navigate to the **Sponsors** tab.
-- Inspect the four revenue metrics: Total Sponsorship, Received Revenue, Pledged Revenue, and Sponsors Count.
-- Click **Add Sponsor**:
-  - Name: `Apex Cloud Systems`.
-  - Category: `Gold`.
-  - Amount: `₹1,00,000`.
-  - Contact Person: `Ananya Sen` (`ananya@apexcloud.com`, `9876504444`).
-  - Payment Status: `Received`.
-- Save the sponsor. Confirm that Total Sponsorship immediately increases to ₹4,50,000 and Received jumps to ₹3,00,000.
-
-#### 6. Automated Reminders & Delivery Metrics (1 Minute)
-- Sign in as `admin` / `admin123`.
-- Navigate to **Notifications** -> **Delivery Log & Automation**.
-- Under "Run reminders now", submit a simulated clock execution for TechFest's 24-hour reminder window.
-- Inspect the live **Delivery Metrics**:
-  - Delivery Rate: ≥ 95% (typically 100%).
-  - On-Time Percentage: ≥ 95% (typically 100%).
-  - Delivery Log table displays queued, sent, and templated messages across both email and in-app channels.
-
-#### 7. Financial Reconciliation Audit (1 Minute)
-- On the Overview or Budget view, inspect the live reconciliation state.
-- Or query `GET /api/finance/reconcile` directly:
-  - Recomputes every ledger total from raw line items.
-  - Verifies event totals, summary rollups, `events.budget` database mirror, remaining budget formula, and utilization percentages.
-  - Returns `consistent: true` and `consistency_percent: 100.0%`.
-
----
-
-## Milestone 4 – Analytics, Reporting, Optimization, Forecasting & Deployment
-
-### Overview
-Milestone 4 completes EventSphere with:
-- **Advanced Analytics Dashboard** (`GET /api/analytics/dashboard` + timeline, registrations, budget, and category charts via Recharts).
-- **Reporting & Exports** (`event_performance`, `attendee_registrations`, `budget`, `vendor_performance` in JSON, CSV with UTF-8 BOM + formula escaping, ReportLab PDF, ZIP archive export, and saved report history).
-- **Resource Utilization Optimization** (`GET /api/optimization/summary`, `alerts`, `suggestions`, `utilization-trend`, and `POST /api/optimization/recommend`).
-- **Operational Forecasting** (explainable OLS linear regression in Python stdlib, confidence bounds, rolling 3-month backtest MAPE, resource shortfall predictions, budget estimates, and module integration health checks).
-- **Security Hardening & Quality Verification** (token revocation, rate limiting, security headers, CORS restrictions, 1 MB payload limit, strict mobile & accessibility audits, headless E2E flows, 10,000-attendee benchmarks, Postman/Newman, and Admin **System** diagnostics).
-- **Containerized Deployment & Documentation** (Dockerfiles, `docker-compose.yml`, GitHub Actions CI/CD, and generated documentation under `docs/`).
-
----
-
-### Quick Start with Docker Compose
-
-Build and start both the Nginx frontend (`http://localhost:8080`) and FastAPI backend (one worker, non-root `appuser`, persistent `/data` volume, automatic first-run seeding when empty):
-
-```bash
-docker compose up --build
-```
-
-- Open **`http://localhost:8080`** in your browser (`docker compose ps` verifies `healthy` status on both services).
-- Nginx serves the built React SPA and reverse-proxies `/api/*` requests to `http://backend:8000` on the same origin.
-- Stop services with `docker compose down` (or `docker compose down -v` to also reset the `/data` volume).
-
----
-
-### Four Demo Logins
-
-| Role | Username | Password | Scope |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin` | `admin123` | Full platform access + User Management + **System** diagnostics |
-| **Organizer** | `organizer` | `org123` | Events, Scheduling, Venues, Resources, Check-in, Vendors, Budget, Analytics, Reports, Optimization, Forecasting |
-| **Vendor** | `vendor` | `vendor123` | Assigned events, company contract, expense request submission |
-| **Attendee** | `attendee` | `att123` | Event browsing, self-registration, QR ticket view & download |
-
----
-
-### Complete 15-Suite Test Run (330/330 Tests)
-
-```bash
-# Unset (real clock)
-python backend/run_all_tests.py
-
-# Simulated future (+120 days) and past (-20 days) clocks
-python backend/run_all_tests.py 120
-python backend/run_all_tests.py -20
-```
-
-Look up detailed documentation in `docs/`:
-- [docs/ARCHITECTURE.md](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/docs/ARCHITECTURE.md)
-- [docs/DATABASE_SCHEMA.md](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/docs/DATABASE_SCHEMA.md)
-- [docs/API_REFERENCE.md](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/docs/API_REFERENCE.md) & [docs/openapi.json](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/docs/openapi.json)
-- [docs/DEPLOYMENT.md](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/docs/DEPLOYMENT.md) & [docs/PRODUCTION_CHECKLIST.md](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/docs/PRODUCTION_CHECKLIST.md)
-- [docs/ORGANIZER_GUIDE.md](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/docs/ORGANIZER_GUIDE.md)
-- [docs/TEST_RESULTS.md](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/docs/TEST_RESULTS.md) & [docs/FINAL_VERIFICATION.md](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/docs/FINAL_VERIFICATION.md)
-
----
-
-### 7-Minute Milestone 4 Demonstration Flow
-
-*(If running locally outside Docker, run `python backend/seed_history.py` first so Analytics & Forecasting charts contain multi-year history. In Docker Compose, `DEMO_HISTORY_ON_EMPTY=true` seeds this automatically.)*
-
-#### 1. Advanced Analytics Dashboard (1.5 Minutes)
-- Sign in as `organizer` / `org123` (or `admin` / `admin123`) and click **Analytics**.
-- Switch the date range preset (`6M`, `12M`, `All`) and filter by a specific event.
-- Point out the KPI summary cards with period-over-period percentages, monthly **Event Statistics** bars, **Attendee Registration & Check-in** trend lines, **Budget Utilization** donut, **Event Categories** distribution, and upcoming events list.
-
-#### 2. Report Filtering & Export Download (1 Minute)
-- Click **Reports**, review tabs (**Event Performance**, **Attendee Reports**, **Budget Reports**, **Vendor Performance**, **Operations**), and click **Apply Filters**.
-- Select `Event Performance` + `PDF` (or `CSV`) and click **Download Report**, verifying the downloaded file opens with charts/totals (or UTF-8 BOM in CSV) and appears in **Recent Reports** for re-download.
-
-#### 3. Resource Optimization & Recommendation (1.5 Minutes)
-- Click **Optimization** to inspect utilization bars for **Venues**, **Equipment**, **Staff**, and **Transport**, along with severity alerts (overbooked venues, low-stock equipment, idle resources) and venue right-sizing suggestions.
-- In **Find resources for an event**, enter a future date, time window, `150` expected attendees, and `2 Projectors`; submit to view deterministically ranked venues with plain-language scoring reasons and available resources, then click **Assign**.
-
-#### 4. Operational Forecasting & Integration Health (1 Minute)
-- Click **Forecasting** to show historical vs. OLS-predicted monthly attendance (`±1 RMSE` shaded bounds), **Forecast accuracy** (3-month backtest MAPE), upcoming event turnout predictions, resource demand shortfalls, and **Integrations Status** (`Connected`).
-- Click **Run Forecast Analysis** to recompute and store a persisted forecast snapshot.
-
-#### 5. Test Results & Admin System Diagnostics (2 Minutes)
-- Sign in as `admin` / `admin123` (if signed in as Organizer, log out first) and open **System** at the bottom of the sidebar.
-- Show live `/api/health` (`healthy`, `database: connected`), uptime, live database inventory counts, and the 15-suite verification record (`330/330` tests loaded live from `/api/system/test-results`).
-- Conclude by walking through [PERFORMANCE_REPORT.md](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/PERFORMANCE_REPORT.md) (10k-attendee benchmark: 15/15 sequential PASS; 20-VU concurrent `0%` errors with `988.91 ms` p95 documented under known SQLite/single-worker limits) and [docs/FINAL_VERIFICATION.md](file:///c:/Users/Srilekha%20Reddy/Desktop/eventsphere/docs/FINAL_VERIFICATION.md).
-
-
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md)
+- [docs/API_REFERENCE.md](docs/API_REFERENCE.md) & [docs/openapi.json](docs/openapi.json)
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- [docs/ORGANIZER_GUIDE.md](docs/ORGANIZER_GUIDE.md)
