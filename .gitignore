@@ -44,7 +44,6 @@ docs/accessibility_report.json
 docs/load_test_raw.json
 docs/perf_benchmark_raw.json
 docs/perf_sequential_meta.json
-docs/test_results.json
 docs/npm_audit.txt
 docs/pip_audit.txt
 docs/sample_reports/

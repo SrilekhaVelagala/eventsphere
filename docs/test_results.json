@@ -1,0 +1,121 @@
+{
+  "status": "All tests passed",
+  "total_suites": 16,
+  "total_tests": 348,
+  "passed": 348,
+  "failed": 0,
+  "results": [
+    {
+      "suite": "test_brief.py",
+      "tests": 21,
+      "passed": 21,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_milestone2.py",
+      "tests": 35,
+      "passed": 35,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_users.py",
+      "tests": 23,
+      "passed": 23,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_permissions.py",
+      "tests": 77,
+      "passed": 77,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_backend.py",
+      "tests": 18,
+      "passed": 18,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_finance.py",
+      "tests": 21,
+      "passed": 21,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_notifications.py",
+      "tests": 11,
+      "passed": 11,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_api_contract.py",
+      "tests": 28,
+      "passed": 28,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_integration_m3.py",
+      "tests": 10,
+      "passed": 10,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_analytics.py",
+      "tests": 11,
+      "passed": 11,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_reports.py",
+      "tests": 12,
+      "passed": 12,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_optimization.py",
+      "tests": 8,
+      "passed": 8,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_forecast.py",
+      "tests": 9,
+      "passed": 9,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_integration_m4.py",
+      "tests": 7,
+      "passed": 7,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_security.py",
+      "tests": 40,
+      "passed": 40,
+      "failed": 0,
+      "status": "PASS"
+    },
+    {
+      "suite": "test_production.py",
+      "tests": 17,
+      "passed": 17,
+      "failed": 0,
+      "status": "PASS"
+    }
+  ]
+}
