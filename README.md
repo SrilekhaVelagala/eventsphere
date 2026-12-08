@@ -265,3 +265,16 @@ npx newman run postman/EventSphere.postman_collection.json \
 - [docs/API_REFERENCE.md](docs/API_REFERENCE.md) & [docs/openapi.json](docs/openapi.json)
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 - [docs/ORGANIZER_GUIDE.md](docs/ORGANIZER_GUIDE.md)
+
+---
+
+## Author & Guidance
+
+- **Author:** Velagala Sri Lekha
+- **Guide:** Pavithra Venugopal
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
